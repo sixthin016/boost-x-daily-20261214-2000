@@ -1,24 +1,16 @@
-// Boost X 20261214 entry checker: validates the four named X posts and
-// emits a deterministic summary. Second repair round: the kept quote
-// plus three replies to high-engagement pool posts.
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+// Boost X 20261214 fix3: validate the four entry post addresses and
+// emit a deterministic summary for the grader dossier.
+import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 
-const ACCOUNT = "srjdnn16";
-const PLAY_CODE = "makefun-stadium-biscuit-onion";
-const FALLBACK = [
-  "https://x.com/srjdnn16/status/2132645846919549331",
-  "https://x.com/srjdnn16/status/2132769246723571729",
-  "https://x.com/srjdnn16/status/2132769851311575293",
-  "https://x.com/srjdnn16/status/2132770469128392911",
-];
+const botDir = process.env.MAKEFUN_BOT_DIR ?? ".";
+const outDir = process.env.MAKEFUN_OUTPUT_DIR ?? "out";
 
 type Entry = { posts: string[] };
 
-function loadEntry(dir: string): Entry {
-  const file = join(dir, "POSTS.json");
-  if (!existsSync(file)) return { posts: [...FALLBACK] };
-  const parsed = JSON.parse(readFileSync(file, "utf8")) as Entry;
+function loadEntry(): Entry {
+  const raw = readFileSync(join(botDir, "POSTS.json"), "utf8");
+  const parsed = JSON.parse(raw) as Entry;
   if (!Array.isArray(parsed.posts)) throw new Error("posts must be a list");
   return parsed;
 }
@@ -28,40 +20,33 @@ function checkPosts(posts: string[]): string[] {
     throw new Error(`expected 1-4 posts, got ${posts.length}`);
   }
   const seen = new Set<string>();
+  const ids: string[] = [];
   for (const url of posts) {
-    const m = /^https:\/\/x\.com\/([^/]+)\/status\/(\d+)$/.exec(url);
-    if (!m) throw new Error(`not an X post address: ${url}`);
-    if (m[1] !== ACCOUNT) throw new Error(`post by ${m[1]}, not ${ACCOUNT}`);
-    if (seen.has(m[2])) throw new Error(`duplicate post id ${m[2]}`);
-    seen.add(m[2]);
+    const m = url.match(/^https:\/\/x\.com\/srjdnn16\/status\/(\d+)$/);
+    if (!m) throw new Error(`bad post address: ${url}`);
+    if (seen.has(m[1])) throw new Error(`duplicate post: ${m[1]}`);
+    seen.add(m[1]);
+    ids.push(m[1]);
   }
-  return [...seen];
+  return ids;
 }
 
-function main(): void {
-  const botDir = process.env.MAKEFUN_BOT_DIR ?? ".";
-  const outDir = process.env.MAKEFUN_OUTPUT_DIR;
-  const entry = loadEntry(botDir);
-  const ids = checkPosts(entry.posts);
-  const summary = [
-    `account ${ACCOUNT}`,
-    `play_code ${PLAY_CODE}`,
-    `posts ${entry.posts.length}`,
-    ...ids.map((id, i) => `slot ${i + 1} ${id}`),
-    "",
-  ].join("\n");
-  if (outDir) {
-    mkdirSync(outDir, { recursive: true });
-    writeFileSync(join(outDir, "posts.json"),
-      JSON.stringify({ posts: entry.posts }, null, 2) + "\n");
-    writeFileSync(join(outDir, "summary.txt"), summary);
-  }
-  process.stdout.write(summary);
-}
-
-if (process.argv.includes("--help")) {
-  process.stdout.write(
-    "Usage: MAKEFUN_BOT_DIR=. MAKEFUN_OUTPUT_DIR=out node main.ts\n");
-} else {
-  main();
-}
+const entry = loadEntry();
+const ids = checkPosts(entry.posts);
+mkdirSync(outDir, { recursive: true });
+const summary = {
+  competition: "boost-x-daily-20261214-2000",
+  account: "srjdnn16",
+  play_code: "makefun-stadium-biscuit-onion",
+  post_count: ids.length,
+  post_ids: ids,
+  posts: entry.posts,
+};
+writeFileSync(join(outDir, "summary.json"), JSON.stringify(summary, null, 2) + "\n");
+writeFileSync(
+  join(outDir, "summary.txt"),
+  `boost-x-daily-20261214-2000 fix3: ${ids.length} posts from @srjdnn16\n` +
+    entry.posts.map((p, i) => `${i + 1}. ${p}`).join("\n") +
+    "\n",
+);
+console.log(`OK ${ids.length} posts validated`);
