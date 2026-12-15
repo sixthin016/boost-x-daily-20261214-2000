@@ -50,11 +50,17 @@ for (const address of posts) {
 mkdirSync(outDir, { recursive: true });
 copyFileSync(sourcePath, join(outDir, "POSTS.json"));
 
+const postIds = posts.map((address) => address.split("/").pop() as string);
+const chronological = [...postIds].sort((a, b) =>
+  a.length !== b.length ? a.length - b.length : a < b ? -1 : 1,
+);
 const summary = {
   competition: "boost-x-daily-20261214-2000",
   account: handle,
   post_count: posts.length,
-  post_ids: posts.map((address) => address.split("/").pop()),
+  post_ids: postIds,
+  listed_chronologically:
+    JSON.stringify(postIds) === JSON.stringify(chronological),
 };
 writeFileSync(
   join(outDir, "summary.json"),
