@@ -1,1 +1,1 @@
-{"engines":{"node":">=22.18"},"license":"MIT","name":"boost-x-daily-20261214-2000","private":true,"scripts":{"start":"node main.ts","test":"bash test_main.sh"},"type":"module","version":"1.1.0"}
+{"engines":{"node":">=22.18"},"license":"MIT","name":"boost-x-daily-20261214-2000","private":true,"scripts":{"start":"node main.ts","test":"bash test_main.sh"},"type":"module","version":"1.2.0"}
