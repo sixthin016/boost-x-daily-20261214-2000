@@ -6,6 +6,13 @@ import { join } from "node:path";
 const botDir = process.env.MAKEFUN_BOT_DIR ?? ".";
 const outDir = process.env.MAKEFUN_OUTPUT_DIR ?? "out";
 
+if (process.argv.includes("--help")) {
+  console.log("Usage: MAKEFUN_BOT_DIR=. MAKEFUN_OUTPUT_DIR=out node main.ts");
+  console.log("Validates POSTS.json (1-4 @srjdnn16 post addresses) and");
+  console.log("writes summary.json + summary.txt into the output directory.");
+  process.exit(0);
+}
+
 type Entry = { posts: string[] };
 
 function loadEntry(): Entry {
