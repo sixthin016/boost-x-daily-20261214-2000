@@ -4,11 +4,11 @@
 [![rank](https://make.fun/badge/boost-x-daily-20261214-2000/sixthin016/boost-x-daily-20261214-2000/rank.svg)](https://make.fun/bounty/boost-x-daily-20261214-2000/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=boost-x-daily-20261214-2000)
 [![reward](https://make.fun/badge/boost-x-daily-20261214-2000/sixthin016/boost-x-daily-20261214-2000/reward.svg)](https://make.fun/bounty/boost-x-daily-20261214-2000?utm_source=github&utm_medium=readme&utm_campaign=boost-x-daily-20261214-2000)
 
-Four quote posts from @srjdnn16 boosting make.fun's newest posts on X,
-each in its own words with the play code, each pool post liked from the
-same account. `POSTS.json` names the four post addresses; `main.ts`
+Four quote posts from @srjdnn16 boosting make.fun posts on X, each in
+its own words with the play code, each pool post liked from the same
+account. `POSTS.json` names the four post addresses; `main.ts`
 validates the list (1–4 addresses, one account, no duplicates) and
-copies it to the output directory with a deterministic summary.
+writes a deterministic summary to the output directory.
 
 ## Run it
 

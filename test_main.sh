@@ -1,65 +1,74 @@
 #!/usr/bin/env bash
-# Local gate for the Boost X 20261214 entry: run main.ts the way the
-# grader does and check the outputs byte for byte.
+# Local gates for the fix entry: bare run, output run, determinism,
+# validation failures, dossier size.
 set -u
 cd "$(dirname "$0")"
 NODE="${NODE:-node}"
-pass=0
-fail=0
-check() {
-  if [ "$1" -eq 0 ]; then pass=$((pass + 1)); else fail=$((fail + 1)); echo "FAIL: $2"; fi
-}
+pass=0; fail=0
+ok() { if [ "$1" -eq 0 ]; then pass=$((pass+1)); echo "ok - $2";
+       else fail=$((fail+1)); echo "FAIL - $2"; fi; }
 
-rm -rf out
-mkdir -p out
-MAKEFUN_BOT_DIR=. MAKEFUN_OUTPUT_DIR=out "$NODE" main.ts
-check $? "grader-style run exits 0"
-cmp -s POSTS.json out/POSTS.json
-check $? "out/POSTS.json is a byte copy"
-[ -f out/summary.json ]
-check $? "summary.json written"
-grep -q '"post_count": 4' out/summary.json
-check $? "summary counts 4 posts"
-grep -q '"account": "srjdnn16"' out/summary.json
-check $? "summary names the account"
-grep -q 'boost-x-daily-20261214-2000' out/summary.json
-check $? "summary names the competition"
+# 1. Bare run from cwd / exits 0 and prints the four slots.
+out=$(cd / && "$NODE" "$OLDPWD/main.ts" 2>/dev/null); rc=$?
+[ $rc -eq 0 ] && echo "$out" | grep -q "posts 4"; ok $? "bare run cwd /"
 
-# Determinism: a second run writes identical bytes.
-cp out/summary.json /tmp/boostx1214-summary-1.json
-MAKEFUN_BOT_DIR=. MAKEFUN_OUTPUT_DIR=out "$NODE" main.ts
-cmp -s /tmp/boostx1214-summary-1.json out/summary.json
-check $? "second run is byte-identical"
+# 2. Output run writes posts.json + summary.txt.
+tmp=$(mktemp -d)
+MAKEFUN_BOT_DIR=. MAKEFUN_OUTPUT_DIR="$tmp/out" "$NODE" main.ts >/dev/null
+[ -s "$tmp/out/posts.json" ] && [ -s "$tmp/out/summary.txt" ]
+ok $? "output files written"
 
-# Bare run from cwd / with explicit dirs (server gate shape).
-rm -rf /tmp/boostx1214-out && mkdir -p /tmp/boostx1214-out
-(cd / && MAKEFUN_BOT_DIR="$OLDPWD" MAKEFUN_OUTPUT_DIR=/tmp/boostx1214-out "$NODE" "$OLDPWD/main.ts")
-check $? "bare run from cwd / exits 0"
-cmp -s POSTS.json /tmp/boostx1214-out/POSTS.json
-check $? "bare run copies POSTS.json"
+# 3. Deterministic: second run byte-identical.
+MAKEFUN_BOT_DIR=. MAKEFUN_OUTPUT_DIR="$tmp/out2" "$NODE" main.ts >/dev/null
+cmp -s "$tmp/out/posts.json" "$tmp/out2/posts.json" &&
+  cmp -s "$tmp/out/summary.txt" "$tmp/out2/summary.txt"
+ok $? "deterministic output"
 
-# POSTS.json shape: 4 unique srjdnn16 status addresses.
+# 4. POSTS.json holds exactly the kept post plus the three new ones.
 python3 - <<'PY'
-import json, re, sys
+import json
 posts = json.load(open("POSTS.json"))["posts"]
-ok = len(posts) == 4 and len(set(posts)) == 4 and all(
-    re.fullmatch(r"https://x\.com/srjdnn16/status/\d+", p) for p in posts
-)
-sys.exit(0 if ok else 1)
+assert posts == [
+ "https://x.com/srjdnn16/status/2132645846919549331",
+ "https://x.com/srjdnn16/status/2132708988085223736",
+ "https://x.com/srjdnn16/status/2132707083435094100",
+ "https://x.com/srjdnn16/status/2132707669932740941"], posts
 PY
-check $? "POSTS.json holds 4 unique srjdnn16 addresses"
+ok $? "POSTS.json exact four"
 
-# README carries the three live badges and the referral footer.
-grep -q 'make.fun/badge/boost-x-daily-20261214-2000.svg' README.md
-check $? "README badge 1 (competition)"
-grep -q 'rank.svg' README.md
-check $? "README badge 2 (rank)"
-grep -q 'reward.svg' README.md
-check $? "README badge 3 (reward)"
-grep -q 'ref=wffmhs5a' README.md
-check $? "README referral footer"
-grep -q 'SPDX-License-Identifier: MIT' LICENSE
-check $? "LICENSE carries SPDX id"
+# 5. Duplicate ids are rejected.
+mkdir -p "$tmp/dup"
+printf '{"posts":["https://x.com/srjdnn16/status/1","https://x.com/srjdnn16/status/1"]}' \
+  > "$tmp/dup/POSTS.json"
+MAKEFUN_BOT_DIR="$tmp/dup" "$NODE" main.ts >/dev/null 2>&1
+[ $? -ne 0 ]; ok $? "duplicates rejected"
 
-echo "test_main: $pass passed, $fail failed"
+# 6. A different account is rejected.
+mkdir -p "$tmp/other"
+printf '{"posts":["https://x.com/someone/status/1"]}' > "$tmp/other/POSTS.json"
+MAKEFUN_BOT_DIR="$tmp/other" "$NODE" main.ts >/dev/null 2>&1
+[ $? -ne 0 ]; ok $? "wrong account rejected"
+
+# 7. Five posts are rejected.
+mkdir -p "$tmp/five"
+python3 -c "import json;json.dump({'posts':[f'https://x.com/srjdnn16/status/{i}' for i in range(5)]},open('$tmp/five/POSTS.json','w'))"
+MAKEFUN_BOT_DIR="$tmp/five" "$NODE" main.ts >/dev/null 2>&1
+[ $? -ne 0 ]; ok $? "five posts rejected"
+
+# 8. README carries the three live badges, bounty link and footer.
+[ "$(grep -c 'make.fun/badge/boost-x-daily-20261214-2000' README.md)" -eq 3 ] &&
+  grep -q 'make.fun/bounty/boost-x-daily-20261214-2000' README.md &&
+  grep -q 'ref=wffmhs5a' README.md
+ok $? "README badges + footer"
+
+# 9. LICENSE is MIT with SPDX line.
+grep -q 'SPDX-License-Identifier: MIT' LICENSE; ok $? "LICENSE SPDX"
+
+# 10. Entry dossier (shipped files) far under the 1536 KiB cap.
+size=$(cat main.ts POSTS.json README.md LICENSE package.json test_main.sh | wc -c)
+echo "dossier bytes: $size (cap 1572864)"
+[ "$size" -le 1572864 ]; ok $? "dossier <= 1536 KiB"
+
+rm -rf "$tmp"
+echo "pass $pass fail $fail"
 [ "$fail" -eq 0 ]
