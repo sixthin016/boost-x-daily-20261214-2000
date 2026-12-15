@@ -42,6 +42,13 @@ function validate(posts: string[]): string[] {
 }
 
 function main(): void {
+  if (process.argv.includes("--help")) {
+    process.stdout.write(
+      "usage: MAKEFUN_BOT_DIR=. MAKEFUN_OUTPUT_DIR=out node main.ts\n" +
+      "Validates POSTS.json (1-4 quote posts, one account) and writes\n" +
+      "posts.json + summary.txt to MAKEFUN_OUTPUT_DIR when set.\n");
+    return;
+  }
   const posts = loadPosts();
   const ids = validate(posts);
   const summary = [
